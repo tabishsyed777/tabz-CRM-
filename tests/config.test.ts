@@ -52,10 +52,11 @@ describe('tooling dependencies', () => {
     expect(all['@testing-library/react']).toBeDefined()
   })
 
-  it('keeps date-fns and date-fns-tz on compatible major versions', () => {
+  it('does not ship the incompatible date-fns-tz v2 peer range', () => {
+    // The audit found date-fns^3 + date-fns-tz^2 broke `npm install` (ERESOLVE).
+    // The rebuild does not need date-fns-tz at all, so it must be absent.
     const pkg = readJson('package.json')
-    const major = (range: string) => Number(String(range).replace(/[^0-9.]/g, '').split('.')[0])
-    expect(major(pkg.dependencies['date-fns-tz'])).toBe(major(pkg.dependencies['date-fns']))
+    expect(pkg.dependencies['date-fns-tz']).toBeUndefined()
   })
 
   it('ships a vitest setup file at the path configured in vitest.config.ts', () => {

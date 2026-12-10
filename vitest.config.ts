@@ -6,6 +6,10 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
+    // node:sqlite is a native builtin; it must not be bundled by vite.
+    // The db tests run in node, and vite must not try to resolve node: builtins.
+    pool: 'forks',
+    server: { deps: { external: [/^node:/, 'node:sqlite'] } },
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
     coverage: {
@@ -15,8 +19,10 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
+    alias: [
+      { find: /^node:sqlite$/, replacement: path.resolve(__dirname, './tests/sqlite-shim.ts') },
+      { find: /^sqlite$/, replacement: path.resolve(__dirname, './tests/sqlite-shim.ts') },
+      { find: '@', replacement: path.resolve(__dirname, './src') },
+    ],
   },
 })

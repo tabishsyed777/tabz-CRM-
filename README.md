@@ -1,302 +1,179 @@
-# CRM - Customer Relationship Management
+# CRM — Customer Relationship Management
 
-A modern, full-stack CRM built with Next.js 14, React 18, TypeScript, Prisma, PostgreSQL, and Tailwind CSS.
+A working CRM for leads, contacts, deals (pipeline), follow-up tasks, activities,
+dashboards and reports, with three user roles and server-enforced permissions.
 
-## Features
+> **Important:** the application code in this repository was **rebuilt** because the
+> original source was never committed. See [REBUILD_REPORT.md](./REBUILD_REPORT.md)
+> for exactly what is new and what came from the original planning documents.
 
-- **Authentication & Roles**: Admin, Manager, Sales Rep with RBAC
-- **Leads & Contacts**: Full CRUD, search, filters, tags, custom fields
-- **Companies & Deals**: Pipeline management with drag-and-drop board
-- **Tasks & Activities**: Follow-up reminders, notes, activity timeline
-- **Dashboard**: Pipeline value, conversion rates, lead sources, overdue tasks
-- **AI Features**: Lead scoring, contact summaries, follow-up drafts (with graceful degradation)
-- **CSV Import/Export**: Duplicate detection, large file support
-- **Meta Ads Integration** (Phase 5): Lead import, CAPI send-back
-- **Security**: bcrypt passwords, CSRF protection, audit logging, input validation
-- **Responsive**: Mobile-first, dark mode, keyboard accessible
+---
 
-## Tech Stack
+## Beginners: run it in 5 minutes
 
-| Layer | Technology |
-|-------|------------|
-| Framework | Next.js 14 (App Router) |
-| Language | TypeScript |
-| Database | PostgreSQL + Prisma ORM |
-| Auth | NextAuth.js (Credentials + JWT) |
-| Styling | Tailwind CSS + shadcn/ui |
-| State | TanStack Query |
-| Drag & Drop | @dnd-kit |
-| Forms | React Hook Form + Zod |
-| AI | Vercel AI SDK |
-| Testing | Vitest + Playwright |
-
-## Quick Start
-
-### Prerequisites
-
-- Node.js 20+
-- PostgreSQL 16+ (or Docker)
-- pnpm (recommended) or npm
-
-### Installation
+You need **Node.js 22.5 or newer** (it provides the built-in SQLite driver).
+Check with `node -v`. You do **not** need Postgres, Docker, or any account.
 
 ```bash
-# Clone and navigate
-cd crm-app
+# 1. Install dependencies
+npm install
 
-# Install dependencies
-pnpm install
-
-# Start database (using Docker)
-docker-compose up -d
-
-# Copy environment file
+# 2. Create your local config file
 cp .env.example .env.local
 
-# Update DATABASE_URL in .env.local if needed
-# Default: postgresql://crm_user:crm_password@localhost:5432/crm
+#    Open .env.local and set DATABASE_URL to:
+#    DATABASE_URL="file:./prisma/dev.db"
+#    (NEXTAUTH_SECRET can stay as-is for local use)
 
-# Generate Prisma client
-pnpm db:generate
+# 3. Create the database and load demo data
+npm run db:reset
 
-# Run migrations
-pnpm db:migrate
-
-# Seed database with demo data
-pnpm db:seed
-
-# Start development server
-pnpm dev
+# 4. Start the app
+npm run dev
 ```
 
-Visit `http://localhost:3000` - you'll be redirected to `/login`
+Open <http://localhost:3000>. You will be sent to the login page.
 
-### Demo Credentials
+### Sign in with a demo account
 
-| Role | Email | Password |
-|------|-------|----------|
-| Admin | admin@demo.com | password123 |
-| Manager | manager@demo.com | password123 |
-| Sales Rep | rep1@demo.com | password123 |
-| Sales Rep | rep2@demo.com | password123 |
+All demo accounts use the password **`password123`**. All data is fictional.
 
-## Project Structure
+| Role | Email | What they can do |
+|------|-------|------------------|
+| Admin | `admin@demo.com` | Everything, plus team management in Settings |
+| Manager | `manager@demo.com` | Read/write their own + their reps' records, import/export |
+| Sales rep | `rep1@demo.com` | Read/write only their own records |
+| Sales rep | `rep2@demo.com` | Read/write only their own records |
 
-```
-crm-app/
-├── prisma/
-│   ├── schema.prisma      # Database schema
-│   ├── seed.ts            # Demo data
-│   └── migrations/
-├── src/
-│   ├── app/               # Next.js App Router pages
-│   │   ├── (auth)/        # Login, register
-│   │   ├── (dashboard)/   # Protected dashboard routes
-│   │   └── api/           # API routes
-│   ├── components/
-│   │   ├── ui/            # shadcn/ui components
-│   │   ├── layout/        # Sidebar, Header, MobileNav
-│   │   ├── leads/         # Lead-specific components
-│   │   ├── pipeline/      # Pipeline board components
-│   │   ├── tasks/         # Task components
-│   │   ├── dashboard/     # Dashboard widgets
-│   │   ├── common/        # Shared components (DataTable, etc.)
-│   │   └── ai/            # AI feature components
-│   ├── lib/               # Core utilities
-│   │   ├── auth.ts        # NextAuth configuration
-│   │   ├── prisma.ts      # Prisma client
-│   │   ├── permissions.ts # RBAC helpers
-│   │   ├── ai.ts          # AI service wrapper
-│   │   ├── csv.ts         # Import/export utilities
-│   │   └── audit.ts       # Audit logging
-│   ├── hooks/             # Custom React hooks
-│   ├── types/             # TypeScript types
-│   └── middleware.ts      # Auth & RBAC middleware
-├── tests/                 # Test files
-├── docker-compose.yml     # Local PostgreSQL + Redis
-└── package.json
-```
+Try opening a lead that belongs to the other rep while signed in as `rep1` — you will
+get "Page not found", because permissions are enforced on the server.
 
-## Environment Variables
+### Stop the app
 
-```env
-# Database
-DATABASE_URL="postgresql://crm_user:crm_password@localhost:5432/crm"
+Press `Ctrl+C` in the terminal where it is running.
 
-# Auth
-NEXTAUTH_SECRET="generate-with-openssl-rand-base64-32"
-NEXTAUTH_URL="http://localhost:3000"
+---
 
-# AI (optional - uses mock if not configured)
-AI_PROVIDER="openai"
-AI_API_KEY="sk-..."
-AI_MODEL="gpt-4o-mini"
-AI_TIMEOUT_MS="8000"
+## Everyday commands
 
-# Meta Ads (Phase 5)
-META_APP_ID=""
-META_APP_SECRET=""
-META_WEBHOOK_VERIFY_TOKEN=""
-META_ACCESS_TOKEN=""
-META_PIXEL_ID=""
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` | Start the app on <http://localhost:3000> (hot reload) |
+| `npm run build` | Build for production |
+| `npm start` | Run the production build |
+| `npm test` | Run the test suite |
+| `npm run typecheck` | Check TypeScript types |
+| `npm run db:reset` | **Wipe** the database and reload demo data |
+| `npm run db:migrate` | Create the tables without wiping data |
+| `npm run db:seed` | Reload demo data only |
 
-# Feature Flags
-ENABLE_META_ADS="false"
-ENABLE_AI_FEATURES="true"
-```
+> `npm run db:reset` deletes all local data. Never run it against data you care about.
 
-## Development
+---
 
-### Database Commands
+## What is in the app
+
+- **Login / logout** with hashed passwords and a signed, HttpOnly session cookie.
+- **Dashboard** — pipeline value, won revenue, win rate, overdue tasks, recent deals,
+  lead sources and an activity feed.
+- **Leads** — create, edit, view, soft-delete, search, filter by status/source, paginate,
+  convert to contact, automatic lead scoring, CSV import.
+- **Contacts** — create, edit, view, link to company and originating lead.
+- **Deals** — pipeline board with per-stage totals; move a deal between stages
+  (stage history is recorded).
+- **Tasks** — follow-up tasks with priority and due date; filters for
+  overdue / today / this week / no date / done; one-click status cycling.
+- **Activities** — log a call, email, note or meeting against a lead.
+- **Reports** — deals by stage, leads by source, team performance.
+- **Settings** — your profile; admins can add and edit team members.
+- **CSV export** — `/api/export?entityType=leads` or `contacts`, scoped to what you may see.
+- **JSON API** — `GET/POST /api/leads`.
+
+### Roles and permissions
+
+Enforced **server-side** in every page, server action and API route — not just hidden in
+the UI.
+
+| Capability | Admin | Manager | Sales rep |
+|---|---|---|---|
+| Read own records | ✅ | ✅ | ✅ |
+| Read team records | ✅ (all) | ✅ (direct reports) | ❌ |
+| Create records | ✅ | ✅ | ✅ |
+| Update records | ✅ (all) | ✅ (own + team) | ✅ (own) |
+| Delete records | ✅ | ❌ | ❌ |
+| Import CSV | ✅ | ✅ | ❌ |
+| Export CSV | ✅ | ✅ | ✅ (own) |
+| Settings / user management | ✅ | ❌ | ❌ |
+
+---
+
+## Configuration
+
+Copy `.env.example` to `.env.local`. Never commit `.env.local`.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | yes | SQLite file path, e.g. `file:./prisma/dev.db` |
+| `NEXTAUTH_SECRET` | yes | Key used to sign session cookies — change it for real use |
+| `NEXTAUTH_URL` | no | Base URL, e.g. `http://localhost:3000` |
+
+Generate a strong secret with:
 
 ```bash
-# Generate Prisma client
-pnpm db:generate
-
-# Push schema changes (development)
-pnpm db:push
-
-# Create migration
-pnpm db:migrate
-
-# Open Prisma Studio
-pnpm db:studio
-
-# Seed database
-pnpm db:seed
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-### Testing
+Changing `NEXTAUTH_SECRET` signs everyone out.
+
+---
+
+## Project layout
+
+```
+prisma/
+  schema.prisma.txt   Data model as documentation (Prisma is not used at runtime)
+  dev.db              Your local database (git-ignored, created by db:reset)
+src/
+  app/
+    (auth)/login/     Login page
+    (dashboard)/      All signed-in screens
+    actions/          Server actions (create/update/delete + permission checks)
+    api/              JSON + CSV endpoints
+  components/         Shared UI
+  lib/                db, auth, permissions, validation, queries
+  scripts/            migrate.ts, seed.ts
+  middleware.ts       Redirects signed-out users to /login
+tests/                Vitest unit + integration tests
+```
+
+## How data access works
+
+- **`src/lib/db.ts`** — thin data layer over Node's built-in `node:sqlite`.
+- **`src/lib/sql.ts`** — the schema actually created at runtime.
+- **`src/lib/guard.ts`** — `requireUser`, `requireRole`, record-level access checks,
+  and audit logging. Every mutation goes through it.
+
+## Testing
 
 ```bash
-# Unit tests
-pnpm test
-
-# Watch mode
-pnpm test:watch
-
-# E2E tests
-pnpm test:e2e
-
-# Coverage
-pnpm test:coverage
+npm test
 ```
 
-### Linting
+84 tests cover permission rules, input validation, CSV parsing and injection escaping,
+password hashing, session-token tampering, and real database behaviour (ownership
+scoping, duplicate detection, lead conversion, soft delete, transactions, cascades,
+dashboard totals).
 
-```bash
-pnpm lint
-```
+## Troubleshooting
 
-## API Routes
-
-### Leads
-- `GET /api/leads` - List with pagination, search, filters
-- `POST /api/leads` - Create lead
-- `GET /api/leads/[id]` - Get lead with relations
-- `PUT /api/leads/[id]` - Update lead
-- `DELETE /api/leads/[id]` - Soft delete lead
-
-### Contacts
-- `GET /api/contacts` - List contacts
-- `POST /api/contacts` - Create contact
-- `GET /api/contacts/[id]` - Get contact
-- `PUT /api/contacts/[id]` - Update contact
-- `DELETE /api/contacts/[id]` - Soft delete
-
-### Deals
-- `GET /api/deals` - List deals
-- `POST /api/deals` - Create deal
-- `GET /api/deals/[id]` - Get deal
-- `PUT /api/deals/[id]` - Update deal (stage changes tracked)
-- `DELETE /api/deals/[id]` - Soft delete
-
-### Tasks
-- `GET /api/tasks` - List tasks with filters
-- `POST /api/tasks` - Create task
-- `GET /api/tasks/[id]` - Get task
-- `PUT /api/tasks/[id]` - Update task
-- `DELETE /api/tasks/[id]` - Delete task
-
-### AI Features
-- `POST /api/ai/score` - Score a lead
-- `POST /api/ai/summary` - Summarize contact history
-- `POST /api/ai/followup` - Draft follow-up message
-
-### Import/Export
-- `POST /api/import` - CSV import (multipart/form-data)
-- `GET /api/export?entityType=leads` - CSV export
-
-## Permissions Matrix
-
-| Permission | Admin | Manager | Sales Rep |
-|------------|-------|---------|-----------|
-| Read all records | ✅ | ✅ (team) | Own only |
-| Create | ✅ | ✅ | ✅ |
-| Update | ✅ | ✅ (team) | Own only |
-| Delete | ✅ | ❌ | ❌ |
-| Import/Export | ✅ | ✅ | ❌ |
-| Reports | ✅ | ✅ | ✅ |
-| Settings | ✅ | ❌ | ❌ |
-| User Management | ✅ | ❌ | ❌ |
-| AI Features | ✅ | ✅ | ✅ |
-
-## Deployment
-
-### Vercel (Recommended)
-
-1. Push to GitHub
-2. Import project in Vercel
-3. Add environment variables
-4. Deploy
-
-### Docker
-
-```bash
-# Build image
-docker build -t crm-app .
-
-# Run with docker-compose (production)
-docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-```
-
-## Testing Checklist
-
-### Phase 1: Requirements & Architecture
-- [ ] Database schema reviewed
-- [ ] Wireframes approved
-- [ ] Design system confirmed
-
-### Phase 2: Auth, Leads, Contacts
-- [ ] Login works for all roles
-- [ ] RBAC enforced on API and UI
-- [ ] Lead CRUD + search + filters
-- [ ] Contact CRUD + company linking
-- [ ] CSV import/export with duplicates
-
-### Phase 3: Pipeline, Tasks, Dashboard
-- [ ] Drag-and-drop pipeline board
-- [ ] Task management with due dates
-- [ ] Dashboard stats and charts
-- [ ] Real-time updates
-
-### Phase 4: AI Features
-- [ ] Lead scoring with reasons
-- [ ] Contact summary + next action
-- [ ] Follow-up drafts (approval required)
-- [ ] Graceful degradation when AI down
-
-### Phase 5: Meta Ads
-- [ ] Lead import with campaign data
-- [ ] Cost per qualified lead/won deal
-- [ ] CAPI send-back with consent
-
-### Phase 6: Hardening
-- [ ] All critical tests pass
-- [ ] Security audit complete
-- [ ] Performance benchmarks met
-- [ ] Backup/restore verified
+| Symptom | Fix |
+|---|---|
+| `Cannot find module 'node:sqlite'` | Use Node 22.5+ (`node -v`) |
+| `no such table: User` | Run `npm run db:migrate` or `npm run db:reset` |
+| "Incorrect email or password" | Use `password123` and the demo emails above |
+| Stuck signed in with a bad account | Clear the `crm_session` cookie for localhost |
+| Port 3000 already in use | `npm run dev -- -p 3001` |
 
 ## License
 
-MIT
+MIT — see [LICENSE](./LICENSE).
