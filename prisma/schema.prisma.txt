@@ -1,0 +1,340 @@
+// ===========================================================================
+// DOCUMENTATION ONLY — this file is NOT executed.
+//
+// The running application does NOT use Prisma. Prisma's query-engine binaries
+// cannot be downloaded in this environment and no PostgreSQL server is
+// available, so the app uses SQLite through Node's built-in `node:sqlite`
+// module. The authoritative schema that is actually created at runtime lives in
+// `src/lib/sql.ts`.
+//
+// This file is kept because the original blueprint specified Prisma +
+// PostgreSQL, and it documents the intended data model so that a future port
+// back to Prisma is straightforward. See REBUILD_REPORT.md section 3.
+// ===========================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // documented intent; runtime uses SQLite
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  SALES_REP
+}
+
+model User {
+  id           String  @id @default(cuid())
+  email        String  @unique
+  passwordHash String
+  name         String
+  role         Role    @default(SALES_REP)
+  isActive     Boolean @default(true)
+  timezone     String  @default("UTC")
+  currency     String  @default("USD")
+
+  managerId String?
+  manager   User?   @relation("ManagerTeam", fields: [managerId], references: [id], onDelete: SetNull)
+  reports   User[]  @relation("ManagerTeam")
+
+  leads      Lead[]     @relation("LeadOwner")
+  contacts   Contact[]  @relation("ContactOwner")
+  deals      Deal[]     @relation("DealOwner")
+  tasksOwned Task[]     @relation("TaskAssignee")
+  tasksMade  Task[]     @relation("TaskCreator")
+  activities Activity[] @relation("ActivityUser")
+  auditLogs  AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([role])
+  @@index([managerId])
+}
+
+model Company {
+  id        String  @id @default(cuid())
+  name      String
+  domain    String? @unique
+  industry  String?
+  size      String?
+  phone     String?
+  website   String?
+  city      String?
+  country   String?
+  notes     String?
+  deletedAt DateTime?
+
+  contacts Contact[]
+  leads    Lead[]
+  deals    Deal[]
+  tasks    Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([deletedAt])
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  UNQUALIFIED
+  CONVERTED
+}
+
+enum LeadSource {
+  WEBSITE
+  REFERRAL
+  META_ADS
+  COLD_OUTREACH
+  EVENT
+  OTHER
+}
+
+model Lead {
+  id           String     @id @default(cuid())
+  firstName    String
+  lastName     String?
+  email        String?
+  phone        String?
+  jobTitle     String?
+  status       LeadStatus @default(NEW)
+  source       LeadSource @default(OTHER)
+  score        Int?
+  scoreReasons String?
+  notes        String?
+  tags         String?
+  customFields String?
+
+  ownerId   String
+  owner     User     @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  convertedContactId String?
+  convertedAt        DateTime?
+  deletedAt          DateTime?
+
+  contacts   Contact[]
+  deals      Deal[]
+  tasks      Task[]
+  activities Activity[]
+  metaLead   MetaLeadAd?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@index([status])
+  @@index([source])
+  @@index([email])
+  @@index([deletedAt])
+}
+
+model Contact {
+  id        String  @id @default(cuid())
+  firstName String
+  lastName  String?
+  email     String?
+  phone     String?
+  jobTitle  String?
+  isPrimary Boolean @default(false)
+  notes     String?
+  tags      String?
+  deletedAt DateTime?
+
+  ownerId   String
+  owner     User     @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  deals      Deal[]
+  tasks      Task[]
+  activities Activity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@index([companyId])
+  @@index([email])
+  @@index([deletedAt])
+}
+
+enum DealStage {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL
+  WON
+  LOST
+}
+
+model Deal {
+  id                String    @id @default(cuid())
+  title             String
+  value             Float     @default(0)
+  currency          String    @default("USD")
+  probability       Int       @default(0)
+  stage             DealStage @default(NEW)
+  position          Int       @default(0)
+  lostReason        String?
+  expectedCloseDate DateTime?
+  actualCloseDate   DateTime?
+  deletedAt         DateTime?
+
+  ownerId   String
+  owner     User     @relation("DealOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  stageChanges DealStageChange[]
+  tasks        Task[]
+  activities   Activity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@index([stage])
+  @@index([companyId])
+  @@index([deletedAt])
+}
+
+model DealStageChange {
+  id          String    @id @default(cuid())
+  dealId      String
+  deal        Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  fromStage   DealStage?
+  toStage     DealStage
+  changedById String?
+  changedAt   DateTime  @default(now())
+
+  @@index([dealId])
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model Task {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  status      TaskStatus   @default(PENDING)
+  priority    TaskPriority @default(MEDIUM)
+  dueDate     DateTime?
+
+  assigneeId String
+  assignee   User   @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
+  creatorId  String
+  creator    User   @relation("TaskCreator", fields: [creatorId], references: [id], onDelete: Cascade)
+
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  dealId    String?
+  deal      Deal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([assigneeId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+enum ActivityType {
+  NOTE
+  CALL
+  EMAIL
+  MEETING
+  STAGE_CHANGE
+  SYSTEM
+}
+
+model Activity {
+  id     String       @id @default(cuid())
+  type   ActivityType @default(NOTE)
+  title  String
+  body   String?
+  userId String?
+  user   User?        @relation("ActivityUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  dealId    String?
+  deal      Deal?    @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([leadId])
+  @@index([contactId])
+  @@index([dealId])
+}
+
+model MetaLeadAd {
+  id          String  @id @default(cuid())
+  leadgenId   String  @unique
+  formId      String?
+  campaignId  String?
+  adsetId     String?
+  adId        String?
+  rawPayload  String?
+  leadId      String  @unique
+  lead        Lead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  capiSynced  Boolean @default(false)
+  capiSyncedAt DateTime?
+  createdAt   DateTime @default(now())
+}
+
+model ConsentRecord {
+  id        String   @id @default(cuid())
+  leadId    String
+  granted   Boolean
+  source    String?
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   String?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([entityType])
+}
